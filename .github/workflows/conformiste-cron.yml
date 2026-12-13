@@ -1,0 +1,35 @@
+name: Conformiste cron
+
+on:
+  schedule:
+    - cron: '17 13 * * *'
+    - cron: '37 13 * * 1'
+
+permissions: {}
+
+jobs:
+  call-conformiste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      WEBHOOK_CRON_SECRET: ${{ secrets.WEBHOOK_CRON_SECRET }}
+      CRON_SCHEDULE: ${{ github.event.schedule }}
+    steps:
+      - name: Call the scheduled endpoint
+        shell: bash
+        run: |
+          if [[ -z "$WEBHOOK_CRON_SECRET" ]]; then
+            echo "::error::Configure WEBHOOK_CRON_SECRET in GitHub Actions."
+            exit 1
+          fi
+          case "$CRON_SCHEDULE" in
+            '17 13 * * *') endpoint=reminders ;;
+            '37 13 * * 1') endpoint=weekly-summary ;;
+            *) exit 1 ;;
+          esac
+          curl --fail-with-body --silent --show-error --max-time 30 \
+            --request POST \
+            --header "Authorization: Bearer $WEBHOOK_CRON_SECRET" \
+            "https://api.conformiste.dvsc.ca/api/v1/cron/$endpoint"
+
+
